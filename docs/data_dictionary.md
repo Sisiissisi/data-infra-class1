@@ -15,7 +15,7 @@ permit records, renewal patterns, and geographic distribution.
 
 **Geographic coverage:** Manhattan only.
 
-**Time coverage:** Permit records issued within the past 30 days.
+**Time coverage:** A rolling 365-day window based on permit issuance dates.
 
 **Refreshed:** Daily through GitHub Actions. The pipeline
 can also be run manually.
@@ -50,7 +50,7 @@ DOB NOW: Build – Approved Permits API.
 |---|---|---|---|---|
 | work_permit | VARCHAR | Permit identifier. The same permit may have multiple records. | Text | M01412019-S1-SH |
 | sequence_number | BIGINT | Sequence number associated with a permit record | Integer | 1 |
-| filing_reason | VARCHAR | Reason for filing the permit. A record is classified as a renewal if this field contains the word "renewal", regardless of capitalization. | Initial Permit and renewal-related filing categories | Renewal Permit with Changes |
+| filing_reason | VARCHAR | Reason for filing the permit, used to distinguish initial permits from renewal permits | Initial Permit; Renewal Permit Without Changes; Renewal Permit with Changes | Renewal Permit Without Changes |
 | work_type | VARCHAR | Type of construction work | Sidewalk Shed | Sidewalk Shed |
 | borough | VARCHAR | Borough where the permit is located | Manhattan only | Manhattan |
 | bin | VARCHAR | Building Identification Number. Identifies an individual building. | Building ID | 1084726 |
@@ -77,15 +77,20 @@ A permit record does not necessarily represent one
 physical sidewalk shed.
 
 
-**Renewal:** A permit record is classified as a renewal
-when the `filing_reason` column contains the word
-"renewal", regardless of capitalization.
 
-The pipeline uses the following SQL condition:
+**Renewal:** A permit record is classified as a renewal when the `filing_reason` column contains "renewal", regardless of capitalization.
+
+The current dataset contains two renewal categories:
+
+- Renewal Permit Without Changes
+- Renewal Permit with Changes
+
+The pipeline identifies renewal records using the following SQL condition:
 
 `LOWER(COALESCE(filing_reason, '')) LIKE '%renewal%'`
 
-Missing filing reasons are not classified as renewals.
+Initial Permit and missing filing reasons are not classified as renewals.
+
 
 
 **Permit issuance date:** The date when a permit was
@@ -194,6 +199,45 @@ sidewalk shed was installed.
 - Median days since permit issuance does not represent the physical age of a sidewalk shed.
 
 
+### Table 5: `course.main.shed_permit_history`
+
+**What it is:** A summary of observed permit histories
+and repeated renewal activity.
+
+**One row is:** One work permit identifier associated
+with one building BIN.
+
+**Built from:** `shed_permits_clean`
+
+| Column | Type | What it means | Units or allowed values | Example |
+|---|---|---|---|---|
+| work_permit | VARCHAR | Permit identifier | Text | M00653021-I1-SH |
+| bin | VARCHAR | Building Identification Number | Building ID | 1042055 |
+| permit_records | BIGINT | Number of observed permit records | Count | 2 |
+| distinct_sequences | BIGINT | Number of distinct sequence numbers | Count | 2 |
+| renewal_records | BIGINT | Number of observed renewal records | Count | 2 |
+| initial_records | BIGINT | Number of observed initial permit records | Count | 0 |
+| first_observed_issue_date | DATE | Earliest issuance date observed in the dataset | Date | 2025-12-03 |
+| latest_issue_date | DATE | Latest issuance date observed in the dataset | Date | 2026-12-01 |
+| observed_history_days | BIGINT | Days between the earliest and latest observed issuance dates | Days | 363 |
+
+#### Query guidance
+
+- Use this table for questions about repeated renewals
+  and observed permit histories.
+- Multiple permits may belong to the same building.
+- The earliest observed issuance date is not necessarily
+  the original permit issuance date.
+- Zero initial records means that no initial permit was
+  observed within the available data window.
+- Observed history days do not represent the actual
+  physical lifespan of a sidewalk shed.
+- A history span of zero days does not mean that a
+  sidewalk shed only existed for one day.
+- Report tied results when ranking permit histories.
+
+
+
 
 
 ---
@@ -202,7 +246,7 @@ sidewalk shed was installed.
 
 1. The dataset only covers Manhattan. It cannot compare sidewalk shed permits across different NYC boroughs.
 
-2. The current data window covers only the past 30 days. It cannot show long-term trends or complete permit histories.
+2. The dataset covers a rolling 365-day window. It cannot provide complete permit histories before this period. The first and last calendar months may be incomplete, so their counts should not be directly compared with complete months.
 
 3. A permit record does not necessarily represent one physical sidewalk shed. A single shed may have multiple permit records or renewals.
 

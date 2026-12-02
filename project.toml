@@ -152,6 +152,49 @@ FROM shed_top_districts
 ORDER BY permit_records DESC LIMIT 5
 """
 
+# (e) Observed permit history and repeated renewals.
+# The observed history span is not the physical shed lifespan.
+
+[[tables]]
+name = "shed_permit_history"
+sql = """
+SELECT
+    work_permit,
+    bin,
+    COUNT(*) AS permit_records,
+    COUNT(DISTINCT sequence_number) AS distinct_sequences,
+
+    COUNT(*) FILTER (
+        WHERE LOWER(COALESCE(filing_reason, ''))
+        LIKE '%renewal%'
+    ) AS renewal_records,
+
+    COUNT(*) FILTER (
+        WHERE LOWER(TRIM(filing_reason)) = 'initial permit'
+    ) AS initial_records,
+
+    MIN(issued_date)::DATE AS first_observed_issue_date,
+
+    MAX(issued_date)::DATE AS latest_issue_date,
+
+    DATE_DIFF(
+        'day',
+        MIN(issued_date),
+        MAX(issued_date)
+    ) AS observed_history_days
+
+FROM shed_permits_clean
+
+WHERE work_permit IS NOT NULL
+  AND bin IS NOT NULL
+  AND TRIM(bin) <> ''
+
+GROUP BY work_permit, bin
+
+ORDER BY observed_history_days DESC
+"""
+
+
 [[report]]
 question = "How many permit records are renewals in each community board?"
 sql = """
