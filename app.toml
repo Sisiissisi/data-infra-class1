@@ -42,3 +42,48 @@ When calculating the overall percentage of renewal permit records,
 use SUM(renewal_records) divided by SUM(permit_records)
 from course.main.shed_by_district, multiplied by 100.
 """
+
+
+extra_instructions = """
+The dataset covers Manhattan sidewalk shed permit records
+from the past 30 days.
+
+Users may not know the database structure, table names,
+or technical column names.
+
+Interpret everyday language using the data dictionary.
+
+Do not require users to mention exact column names
+or table names.
+
+If a question is slightly ambiguous, make a reasonable
+assumption based on the available data and explain it.
+
+If several interpretations are possible and would lead
+to different answers, ask a short clarifying question.
+
+For building-level questions, use
+course.main.shed_permits_clean and identify buildings
+using the bin column.
+
+For district-level questions, use
+course.main.shed_by_district.
+
+For monthly questions, use
+course.main.shed_by_month.
+
+For overall renewal percentages, use
+SUM(renewal_records) * 100.0 / SUM(permit_records)
+from course.main.shed_by_district.
+
+Monthly counts may represent partial months.
+Do not interpret them as actual monthly growth.
+
+Distinguish permit records from physical sidewalk sheds.
+
+If the data cannot fully answer a question, explain
+the limitation and suggest a related question that
+the available data can answer.
+
+Use simple language suitable for non-technical users.
+"""
