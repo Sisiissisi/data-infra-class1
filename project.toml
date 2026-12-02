@@ -18,9 +18,12 @@ filter = "upper(borough) = 'MANHATTAN' AND work_type = 'Sidewalk Shed'"
 keep_as_text = ["work_permit", "bin", "community_board"]
 # For the course pipeline test, use a rolling one-year sample.
 # This excludes undated permits and does NOT measure long-standing sheds.
+# Collect permit records from a rolling 365-day window.
+# Permit issuance dates do not measure physical shed duration.
+
 date_column = "issued_date"
-days_back = 30
-max_rows = 5000  # safety cap; not a full download
+days_back = 365
+max_rows = 50000
 
 # 1. Completeness: required identifying fields are present.
 [[checks]]

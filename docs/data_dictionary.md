@@ -50,7 +50,7 @@ DOB NOW: Build – Approved Permits API.
 |---|---|---|---|---|
 | work_permit | VARCHAR | Permit identifier. The same permit may have multiple records. | Text | M01412019-S1-SH |
 | sequence_number | BIGINT | Sequence number associated with a permit record | Integer | 1 |
-| filing_reason | VARCHAR | Reason for filing the permit, used to distinguish initial permits and renewals | Initial Permit, renewal categories, etc. | Initial Permit |
+| filing_reason | VARCHAR | Reason for filing the permit. A record is classified as a renewal if this field contains the word "renewal", regardless of capitalization. | Initial Permit and renewal-related filing categories | Renewal Permit with Changes |
 | work_type | VARCHAR | Type of construction work | Sidewalk Shed | Sidewalk Shed |
 | borough | VARCHAR | Borough where the permit is located | Manhattan only | Manhattan |
 | bin | VARCHAR | Building Identification Number. Identifies an individual building. | Building ID | 1084726 |
@@ -76,8 +76,17 @@ is represented by code 108.
 A permit record does not necessarily represent one
 physical sidewalk shed.
 
-**Renewal:** A permit record classified as a renewal
-based on the `filing_reason` column.
+
+**Renewal:** A permit record is classified as a renewal
+when the `filing_reason` column contains the word
+"renewal", regardless of capitalization.
+
+The pipeline uses the following SQL condition:
+
+`LOWER(COALESCE(filing_reason, '')) LIKE '%renewal%'`
+
+Missing filing reasons are not classified as renewals.
+
 
 **Permit issuance date:** The date when a permit was
 issued, not necessarily the date when a physical
