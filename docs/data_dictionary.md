@@ -54,7 +54,7 @@ DOB NOW: Build – Approved Permits API.
 | work_type | VARCHAR | Type of construction work | Sidewalk Shed | Sidewalk Shed |
 | borough | VARCHAR | Borough where the permit is located | Manhattan only | Manhattan |
 | bin | VARCHAR | Building Identification Number. Identifies an individual building. | Building ID | 1084726 |
-| community_board | VARCHAR | Geographic identifier for a community district or community board area | Community Board code | 108 |
+| community_board | VARCHAR | Geographic identifier for a community district or joint interest area | 101–112; 164; 208; may be NULL | 108 |
 | issued_date | TIMESTAMP | Date when the permit was issued | Date and time | 2026-11-20 |
 | expired_date | TIMESTAMP | Date when the permit expires | Date and time | 2027-01-01 |
 | permit_status | VARCHAR | Status of the permit | Status category | Permit Issued |
@@ -141,6 +141,17 @@ sidewalk shed was installed.
 - Records without community board information are excluded from this summary.
 - A missing community district does not automatically mean that it has zero permit records.
 - Median days since permit issuance does not represent the physical age of a sidewalk shed.
+
+
+#### Geographic coverage
+
+- Codes 101–112 represent the 12 regular Manhattan community districts.
+- Code 164 represents Central Park, a Joint Interest Area.
+- Code 208 represents Bronx Community District 8 and may be associated with Marble Hill.
+- Records with missing community_board values are retained in the clean table but excluded from the district summary.
+- Use codes 101–112 when comparing the 12 regular Manhattan community districts.
+- Use shed_permits_clean for Manhattan-wide totals and percentages.
+
 
 
 
@@ -264,6 +275,10 @@ with one building BIN.
 
 10. Permit status does not independently confirm whether a physical sidewalk shed is currently installed.
 
+Some permit records have missing community district
+information. These records are included in Manhattan-wide
+statistics but cannot be assigned to a specific community
+district.
 
 
 ## Part 4 · Example questions it can answer
