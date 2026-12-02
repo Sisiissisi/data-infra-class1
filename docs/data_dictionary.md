@@ -180,3 +180,27 @@ Third, the ranking is based on recent permit records and cannot tell us which Co
 1.Which 10 Manhattan Community Boards have the most sidewalk shed permit records?
 2.Which Community Board has the most renewal permit records among the top 10?
 3.How many distinct buildings have sidewalk shed permit records in each of the top 10 Community Boards?
+
+
+##Natural language interpretation
+
+Users may ask questions without knowing the exact
+table names or column names.
+
+| User language | Data interpretation |
+|---|---|
+| Sidewalk sheds | Sidewalk shed permit records |
+| Scaffolding | Sidewalk shed permit records, as a proxy |
+| Building or property | Building identified by BIN |
+| Neighborhood or district | Community Board, when appropriate |
+| Renewals or extensions | Renewal permit records |
+| Recent permits | Permits issued within the available 30-day window |
+| Old permits | Days since permit issuance, not physical shed age |
+| Most or highest | Rank by the relevant count |
+| How common | Count or percentage of permit records |
+
+Explain any assumptions when translating everyday
+language into database concepts.
+
+Do not treat permit records as an exact count of
+physical sidewalk sheds.
