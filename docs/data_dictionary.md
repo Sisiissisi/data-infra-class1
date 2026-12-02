@@ -1,206 +1,286 @@
-# Data dictionary
 
-This file describes the tables your pipeline publishes. Copy the Columns section once per table. In Session 5, an AI model will read it to write SQL
-against your data, so a clear description here means better answers there. Write it for a
-smart reader who has never seen your data.
+# Data dictionary · Manhattan Sidewalk Shed Permits
 
-## The table 1
+## Part 1 · About the project
 
-**Table name on MotherDuck:** ` course.main.shed_permits_clean`
+**Project:** Manhattan Sidewalk Shed Permit Explorer.
+An AI-powered application for exploring sidewalk shed
+permit records, renewal patterns, and geographic distribution.
 
-**One row is:** (the grain, e.g. "one country in one year")
-One distinct sidewalk shed permit record in Manhattan, including initial permits and renewals. One record does not necessarily represent one physical sidewalk shed.
+**Source:** NYC Open Data — DOB NOW: Build – Approved Permits.
 
-**Source:** (API name and link to its documentation)
-NYC Open Data — DOB NOW: Build – Approved Permits.
-Dataset: https://data.cityofnewyork.us/d/rbx6-tga4
-API documentation: https://dev.socrata.com/docs/endpoint
+**Dataset:** https://data.cityofnewyork.us/d/rbx6-tga4
 
-**Refreshed:** (e.g. "daily at 6 AM New York time by GitHub Actions; a full snapshot of the last 14 days")
-The pipeline is scheduled to run daily through GitHub Actions and can also be run manually. The current configuration collects records issued within the past 30 days.
+**API documentation:** https://dev.socrata.com/docs/endpoint
 
-**Removed on purpose:** (rows the pipeline drops, and why, e.g. "regions like 'World', so averages count countries only")
-Records outside Manhattan, records that are not sidewalk shed permits, and records outside the selected time period are excluded. Exact duplicate records are removed to avoid double counting.
+**Geographic coverage:** Manhattan only.
 
-## Columns
+**Time coverage:** Permit records issued within the past 30 days.
 
+**Refreshed:** Daily through GitHub Actions. The pipeline
+can also be run manually.
+
+**Removed on purpose:** Records outside Manhattan, records
+that are not sidewalk shed permits, and records outside
+the selected time period are excluded. Exact duplicate
+records are removed to avoid double counting.
+
+**Storage:** MotherDuck.
+
+**Unit of analysis:** Permit records, not individual
+physical sidewalk sheds.
+
+
+## Part 2 · Published tables
+
+### Table 1: `course.main.shed_permits_clean`
+
+**What it is:** The clean table.
+
+**One row is:** One distinct sidewalk shed permit record
+in Manhattan, including initial permits and renewals.
+
+**Built from:** Raw permit records collected from the
+DOB NOW: Build – Approved Permits API.
+
+
+#### Columns
 
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| work_permit | VARCHAR | Permit identifier | Text | M01412019-S1-SH |
+| work_permit | VARCHAR | Permit identifier. The same permit may have multiple records. | Text | M01412019-S1-SH |
 | sequence_number | BIGINT | Sequence number associated with a permit record | Integer | 1 |
-| filing_reason | VARCHAR | Reason for the permit filing | Initial Permit, Renewal, etc. | Initial Permit |
+| filing_reason | VARCHAR | Reason for filing the permit, used to distinguish initial permits and renewals | Initial Permit, renewal categories, etc. | Initial Permit |
 | work_type | VARCHAR | Type of construction work | Sidewalk Shed | Sidewalk Shed |
-| borough | VARCHAR | Borough where the permit is located | Manhattan | Manhattan |
-| bin | VARCHAR | Building Identification Number | Building code | 1084726 |
-| community_board | VARCHAR | Community Board identifier | Board code | 108 |
+| borough | VARCHAR | Borough where the permit is located | Manhattan only | Manhattan |
+| bin | VARCHAR | Building Identification Number. Identifies an individual building. | Building ID | 1084726 |
+| community_board | VARCHAR | Geographic identifier for a community district or community board area | Community Board code | 108 |
 | issued_date | TIMESTAMP | Date when the permit was issued | Date and time | 2026-11-20 |
 | expired_date | TIMESTAMP | Date when the permit expires | Date and time | 2027-01-01 |
 | permit_status | VARCHAR | Status of the permit | Status category | Permit Issued |
 
-## What this data can't tell you
 
-(2–3 limits: years not covered, places missing, how values are estimated, anything a user might wrongly assume)
-First, the dataset contains permit records rather than the exact number of physical sidewalk sheds. A single shed may have multiple permits or renewals.
-Second, the current pipeline only collects records from the past 30 days, so it cannot show the complete permit history.
-Third, the permit status does not independently confirm whether a sidewalk shed is currently installed.
+#### Important definitions
 
-## Example questions it can answer
+**Building:** An individual building identified by its
+Building Identification Number (`bin`). Multiple permit
+records may belong to the same building.
 
-1.How many sidewalk shed permit records were issued in Manhattan during the selected period?
-2.How many records are initial permits and how many are renewals?
-3.What are the issue and expiration dates of different permit records?
+**Community district:** The geographic area identified
+by the `community_board` column. For geographic queries,
+community district and community board area refer to
+the same area. For example, Manhattan Community District 8
+is represented by code 108.
 
-## The table 2
+**Permit record:** One record in the permit dataset.
+A permit record does not necessarily represent one
+physical sidewalk shed.
 
-**Table name on MotherDuck:** ` course.main.shed_by_district`
+**Renewal:** A permit record classified as a renewal
+based on the `filing_reason` column.
 
-**One row is:** (the grain, e.g. "one country in one year")
-One Manhattan Community Board with summarized sidewalk shed permit information.
+**Permit issuance date:** The date when a permit was
+issued, not necessarily the date when a physical
+sidewalk shed was installed.
 
-**Source:** (API name and link to its documentation)
-NYC Open Data — DOB NOW: Build – Approved Permits, summarized from shed_permits_clean.
-Dataset: https://data.cityofnewyork.us/d/rbx6-tga4
-API documentation: https://dev.socrata.com/docs/endpoints
+#### Query guidance
 
-**Refreshed:** (e.g. "daily at 6 AM New York time by GitHub Actions; a full snapshot of the last 14 days")
-The pipeline is scheduled to run daily through GitHub Actions and can also run manually. The current table summarizes permit records from the past 30 days.
-
-**Removed on purpose:** (rows the pipeline drops, and why, e.g. "regions like 'World', so averages count countries only")
-Records without Community Board information are excluded from this summary because they cannot be assigned to a district. Exact duplicate records have already been removed from the clean table.
-
-
-## Columns
-
-| Column | Type | What it means | Units or allowed values | Example |
-|---|---|---|---|---|
-| community_board | VARCHAR | Community Board identifier | Board code | 108 |
-| permit_records | BIGINT | Total number of permit records in the board | Records | 165 |
-| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN | Buildings | 152 |
-| distinct_permit_numbers | BIGINT | Number of distinct work permit identifiers | Permits | Nonnegative integer |
-| renewal_records | BIGINT | Number of permit records identified as renewals | Records | 138 |
-| median_days_since_issue | DOUBLE | Median number of days since permit issuance | Days | Numeric value |
+- Use this table for building-level questions.
+- Users do not need to know the term BIN to ask
+  questions about buildings.
+- Count distinct valid BINs to calculate the number
+  of buildings.
+- Calculate the average number of permit records per
+  building using records with valid BINs divided by
+  the number of distinct valid BINs.
+- Report tied results when multiple buildings share
+  the highest or lowest value.
 
 
 
-## What this data can't tell you
+### Table 2: `course.main.shed_by_district`
 
-(2–3 limits: years not covered, places missing, how values are estimated, anything a user might wrongly assume)
-First, the table counts permit records, not physical sidewalk sheds. Multiple permit records may refer to the same structure.
-Second, the median days since issue measures the time since the recorded permit was issued, not how long a sidewalk shed has remained installed.
-Third, the table only uses recent data, so it cannot describe the full history of sidewalk sheds in each Community Board.
+**What it is:** A geographic summary of sidewalk shed permit records by Manhattan community district.
 
+**One row is:** One Manhattan community district represented in the permit dataset.
 
-
-## Example questions it can answer
-
-1.Which Manhattan Community Board has the most sidewalk shed permit records?
-2.How many renewal permit records are there in each Community Board?
-3.How does the median time since permit issuance differ across Community Boards?
-
-
-## The table 3
-
-**Table name on MotherDuck:** ` course.main.shed_by_month`
-
-**One row is:** (the grain, e.g. "one country in one year")
-One month of sidewalk shed permit issuance in Manhattan.
-
-**Source:** (API name and link to its documentation)
-NYC Open Data — DOB NOW: Build – Approved Permits, summarized from shed_permits_clean.
-Dataset: https://data.cityofnewyork.us/d/rbx6-tga4
-API documentation: https://dev.socrata.com/docs/endpoints
-
-**Refreshed:** (e.g. "daily at 6 AM New York time by GitHub Actions; a full snapshot of the last 14 days")
-The pipeline is scheduled to run daily through GitHub Actions. The table summarizes permits from the current 30-day data window.
-
-**Removed on purpose:** (rows the pipeline drops, and why, e.g. "regions like 'World', so averages count countries only")
-Records without an issue date are excluded because they cannot be assigned to a month. Exact duplicate records have already been removed from the clean table.
-
-## Columns
+**Built from:** `shed_permits_clean`
 
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| issued_month | DATE | Month when the permits were issued | Month | 2026-11-01 |
-| permit_records | BIGINT | Number of permit records issued during the month | Records | 741 |
-| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN | Buildings | Nonnegative integer |
+| community_board | VARCHAR | Geographic identifier for a community district or community board area | Board code | 108 |
+| permit_records | BIGINT | Total number of permit records in the community district | Count | 165 |
+| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN | Count | 152 |
+| distinct_permit_numbers | BIGINT | Number of distinct work_permit identifiers | Count | Nonnegative integer |
+| renewal_records | BIGINT | Number of permit records classified as renewals based on filing_reason | Count | 138 |
+| median_days_since_issue | DOUBLE | Median number of days between permit issuance and the reference date | Days | 18 |
+
+#### Query guidance
+
+- Use this table to compare sidewalk shed permit records across community districts.
+- The terms "community district" and "community board area" refer to geographic areas identified by community_board.
+- Use permit_records to compare the total number of permit records.
+- Use distinct_buildings to compare the number of buildings represented in the dataset.
+- Use renewal_records to compare the number of permit renewals.
+- Calculate the renewal percentage for each district as renewal_records * 100.0 / permit_records.
+- Report tied results when multiple districts share the same highest or lowest value.
+- Records without community board information are excluded from this summary.
+- A missing community district does not automatically mean that it has zero permit records.
+- Median days since permit issuance does not represent the physical age of a sidewalk shed.
 
 
-## What this data can't tell you
 
-(2–3 limits: years not covered, places missing, how values are estimated, anything a user might wrongly assume)
-First, the table only covers the selected 30-day period, so it cannot show long-term trends in sidewalk shed permits.
-Second, the first and last months may be incomplete because the data window does not cover full calendar months.
-Third, the number of permit records does not represent the number of physical sidewalk sheds installed during each month.
+### Table 3: `course.main.shed_by_month`
 
-## Example questions it can answer
+**What it is:** A monthly summary of sidewalk shed permit records in Manhattan.
 
-1.How many sidewalk shed permit records were issued each month?
-2.Which month has the most permit records within the available data?
-3.How many distinct buildings have permit records in each month?
+**One row is:** One issuance month represented in the available data window.
 
-## The table 4
-
-**Table name on MotherDuck:** ` course.main.shed_top_districts`
-
-**One row is:** (the grain, e.g. "one country in one year")
-One of the 10 Manhattan Community Boards with the highest number of sidewalk shed permit records.
-
-**Source:** (API name and link to its documentation)
-NYC Open Data — DOB NOW: Build – Approved Permits, summarized from shed_by_district.
-Dataset: https://data.cityofnewyork.us/d/rbx6-tga4
-API documentation: https://dev.socrata.com/docs/endpoints
-
-**Refreshed:** (e.g. "daily at 6 AM New York time by GitHub Actions; a full snapshot of the last 14 days")
-The pipeline is scheduled to run daily through GitHub Actions. The ranking is updated when the pipeline successfully processes new data.
-
-**Removed on purpose:** (rows the pipeline drops, and why, e.g. "regions like 'World', so averages count countries only")
-Community Boards outside the top 10 are excluded because this table is designed to show the ranking. Records without Community Board information were already excluded from the district summary.
-
-## Columns
+**Built from:** `shed_permits_clean`
 
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| community_board | VARCHAR | Community Board identifier | Board code | 108 |
-| permit_records | BIGINT | Number of permit records | Records | 165 |
-| distinct_buildings | BIGINT | Number of distinct buildings by BIN | Buildings | 152 |
-| renewal_records | BIGINT | Number of renewal records | Records | 138 |
-| median_days_since_issue | DOUBLE | Median number of days since permit issuance | Days | Numeric value |
+| issued_month | DATE | Month when the permits were issued | First day of the calendar month | 2026-11-01 |
+| permit_records | BIGINT | Number of permit records issued during the month | Count | 791 |
+| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN during the month | Count | 747 |
+
+#### Query guidance
+
+- Use this table for monthly permit counts and comparisons over time.
+- The issued_month column represents a calendar month, not a specific permit issuance date.
+- Sort by issued_month when analyzing changes over time.
+- Records without an issue date are excluded from this summary.
+- The first and last months may be incomplete because of the rolling data window.
+- Do not interpret differences between incomplete months as actual monthly growth or decline.
+- Monthly permit counts do not represent the number of physical sidewalk sheds installed during each month.
+- Do not add monthly distinct_buildings counts to calculate the total number of unique buildings, because the same building may appear in multiple months.
 
 
-## What this data can't tell you
 
-(2–3 limits: years not covered, places missing, how values are estimated, anything a user might wrongly assume)
-First, the ranking is based on permit records, not the actual number of physical sidewalk sheds.
-Second, the table only includes the top 10 Community Boards, so it does not show the complete distribution across Manhattan.
-Third, the ranking is based on recent permit records and cannot tell us which Community Boards have the most long-standing sidewalk sheds.
+### Table 4: `course.main.shed_top_districts`
 
-## Example questions it can answer
+**What it is:** A ranking of the top 10 Manhattan community districts by the number of sidewalk shed permit records.
 
-1.Which 10 Manhattan Community Boards have the most sidewalk shed permit records?
-2.Which Community Board has the most renewal permit records among the top 10?
-3.How many distinct buildings have sidewalk shed permit records in each of the top 10 Community Boards?
+**One row is:** One of the 10 community districts with the highest number of permit records.
+
+**Built from:** `shed_by_district`
+
+| Column | Type | What it means | Units or allowed values | Example |
+|---|---|---|---|---|
+| community_board | VARCHAR | Geographic identifier for a community district or community board area | Board code | 108 |
+| permit_records | BIGINT | Total number of permit records in the community district | Count | 165 |
+| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN | Count | 152 |
+| renewal_records | BIGINT | Number of permit records classified as renewals | Count | 138 |
+| median_days_since_issue | DOUBLE | Median number of days between permit issuance and the reference date | Days | 18 |
+
+#### Query guidance
+
+- Use this table to identify community districts with the highest number of sidewalk shed permit records.
+- Rank community districts by permit_records.
+- Community districts outside the top 10 are excluded from this table.
+- When multiple districts share the same highest number of permit records, report them as tied.
+- Use shed_by_district instead when comparing all community districts or checking tied results at the ranking cutoff.
+- Do not use this table to calculate Manhattan-wide totals or percentages because it only includes the top 10 districts.
+- A district that does not appear in this table does not necessarily have zero permit records.
+- Median days since permit issuance does not represent the physical age of a sidewalk shed.
 
 
-##Natural language interpretation
 
-Users may ask questions without knowing the exact
-table names or column names.
+
+---
+
+## Part 3 · What this data can't tell you
+
+1. The dataset only covers Manhattan. It cannot compare sidewalk shed permits across different NYC boroughs.
+
+2. The current data window covers only the past 30 days. It cannot show long-term trends or complete permit histories.
+
+3. A permit record does not necessarily represent one physical sidewalk shed. A single shed may have multiple permit records or renewals.
+
+4. Repeated renewals may indicate continued permit activity, but they do not confirm how long a physical sidewalk shed has been in place.
+
+5. Days since permit issuance do not represent the actual age of a sidewalk shed.
+
+6. Permit counts are not adjusted for the total number of buildings or the size of each community district.
+
+7. Building-level statistics only represent buildings included in the permit dataset, not all buildings in Manhattan.
+
+8. A missing community district does not necessarily mean that it has zero permits.
+
+9. The top 10 ranking table does not represent the complete distribution of permits across Manhattan.
+
+10. Permit status does not independently confirm whether a physical sidewalk shed is currently installed.
+
+
+
+## Part 4 · Example questions it can answer
+
+1. Which five community districts have the most sidewalk shed permit records? (`shed_top_districts`)
+
+2. Where are sidewalk shed permits most concentrated in terms of permit counts? (`shed_by_district`)
+
+3. Which community districts have the most permit renewals? (`shed_by_district`)
+
+4. What percentage of permit records are renewals? (`shed_permits_clean`)
+
+5. How many permit records were issued in each month covered by the dataset? (`shed_by_month`)
+
+6. Which buildings have more than one sidewalk shed permit record? (`shed_permits_clean`)
+
+7. What is the average number of permit records per building represented in the dataset? (`shed_permits_clean`)
+
+8. Which buildings have the most sidewalk shed permit records? (`shed_permits_clean`)
+
+9. Which buildings have repeated sidewalk shed permit renewals? (`shed_permits_clean`)
+
+10. Which community districts have the highest percentage of renewal records? (`shed_by_district`)
+
+
+
+
+## Part 5 · Natural language interpretation
+
+Users may ask questions without knowing the exact table names or column names.
 
 | User language | Data interpretation |
 |---|---|
-| Sidewalk sheds | Sidewalk shed permit records |
-| Scaffolding | Sidewalk shed permit records, as a proxy |
-| Building or property | Building identified by BIN |
-| Neighborhood or district | Community Board, when appropriate |
-| Renewals or extensions | Renewal permit records |
-| Recent permits | Permits issued within the available 30-day window |
+| Sidewalk sheds | Sidewalk shed permit records as a proxy, not an exact physical count |
+| Scaffolding | Sidewalk shed permit records when the user means sidewalk sheds |
+| Building | An individual building identified by bin |
+| Property | A building identified by bin, when appropriate |
+| Community district | Geographic area identified by community_board |
+| Community board area | Geographic area identified by community_board |
+| Neighborhood | May refer to a community district, but the boundaries are not necessarily the same |
+| Renewals or extensions | Renewal permit records identified using filing_reason |
+| Recent permits | Permits issued within the available data window |
 | Old permits | Days since permit issuance, not physical shed age |
-| Most or highest | Rank by the relevant count |
-| How common | Count or percentage of permit records |
+| Most or highest | Rank by the relevant value and check for ties |
+| Least or lowest | Rank by the relevant value and check for ties |
+| How common | Count or percentage, depending on the question |
+| How long sheds stay up | Permit history and repeated renewals as indirect indicators |
 
-Explain any assumptions when translating everyday
-language into database concepts.
+### Calculation rules
 
-Do not treat permit records as an exact count of
-physical sidewalk sheds.
+**Total permit records:** Count permit records rather than distinct buildings or distinct permit identifiers.
+
+**Number of buildings:** Count distinct valid BINs.
+
+**Average permit records per building:** Divide the number of permit records with valid BINs by the number of distinct valid BINs.
+
+**Renewal percentage:** Divide the number of renewal records by the total number of permit records and multiply by 100. For Manhattan-wide calculations, use the complete clean table or a verified complete summary.
+
+**Tied rankings:** Check whether multiple buildings or districts share the same highest or lowest value. Report tied results instead of selecting only one result.
+
+**Zero records:** Do not assume that a missing community district has zero permit records. A complete district reference list is needed to identify districts with zero records reliably.
+
+**Time periods:** Distinguish the last 30 days from the previous calendar month. Explain the time period used in the answer.
+
+### Answer guidance
+
+- Interpret everyday language without requiring users to know technical column names.
+- Explain any assumptions when translating user questions into database concepts.
+- Make sure written answers match the SQL results.
+- Do not invent building names or street addresses.
+- If the data cannot answer a question, explain the limitation and suggest a related question.
+- Use simple language suitable for non-technical users.
+
