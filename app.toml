@@ -1,57 +1,55 @@
-# =============================================================================
-#  app.toml · YOUR APP SETTINGS
-#  This is the only app file you edit. app.py reads it and does the rest.
-#  Same rules as project.toml: text in "quotes", lists in [brackets], # for notes.
-#
-#  The app also reads two files you already have:
-#   - project.toml               to know which tables your pipeline publishes
-#   - docs/data_dictionary.md    to know what every column means
-#  A clearer data dictionary means better answers. That's the whole lesson.
-# =============================================================================
 
-# What people see at the top of your app
-title = "NYC Sidewalk Shed Permit Explorer"
+# ==================================================
+# app.toml - APP SETTINGS
+# ==================================================
 
-description = "Explore the distribution and characteristics of sidewalk shed permits across New York City."
+title = "Manhattan Sidewalk Shed Permit Explorer"
 
-# Questions your app answers well
+description = "Explore sidewalk shed permit records in Manhattan over the past 30 days, including geographic distribution, permit renewals, and recent issuance patterns."
+
 examples = [
-    "Which borough has the most sidewalk shed permits?",
-    "Which five community districts have the most sidewalk shed permits?",
+    "Which Manhattan community districts have the most sidewalk shed permit records?",
+    "Where are permit renewals most common?",
+    "Which building has the most sidewalk shed permit records?",
     "What percentage of permits are renewal permits?",
-    "How many sidewalk shed permits are issued each month?",
 ]
 
-# The AI model. Free-tier Gemini models as of November 2026 (Google changes limits often):
-#   "gemini-3.5-flash-lite"  roughly 15 questions a minute, a few hundred a day (default)
-#   "gemini-3.8-flash"       smarter, but only a handful a minute and about 20 a day
-# If a model stops working, the app tries the next one in this list.
-models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
+models = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+]
 
-# Guardrail: the most rows any answer can return
 max_rows = 200
 
-# Optional: extra_instructions = """
-The dataset covers Manhattan sidewalk shed permit records
-from the past 30 days.
+extra_instructions = """
+DATA COVERAGE
 
-Users may not know the database structure, table names,
+The dataset only covers Manhattan and the past 30 days.
+Do not compare Manhattan with other NYC boroughs.
+
+NATURAL LANGUAGE INTERPRETATION
+
+Users may not know database structures, table names,
 or technical column names.
 
 Interpret everyday language using the data dictionary.
-
-Do not require users to mention exact column names
-or table names.
+Do not require users to mention exact column names.
 
 If a question is slightly ambiguous, make a reasonable
-assumption based on the available data and explain it.
+assumption and explain it.
 
-If several interpretations are possible and would lead
-to different answers, ask a short clarifying question.
+BUILDING-LEVEL QUESTIONS
 
 For building-level questions, use
-course.main.shed_permits_clean and identify buildings
-using the bin column.
+course.main.shed_permits_clean.
+
+Use the bin column to identify individual buildings.
+Group by bin when counting permit records by building.
+
+Do not invent building names or street addresses.
+
+TABLE SELECTION
 
 For district-level questions, use
 course.main.shed_by_district.
@@ -63,10 +61,22 @@ For overall renewal percentages, use
 SUM(renewal_records) * 100.0 / SUM(permit_records)
 from course.main.shed_by_district.
 
-Monthly counts may represent partial months.
-Do not interpret them as actual monthly growth.
+DATA LIMITATIONS
 
-Distinguish permit records from physical sidewalk sheds.
+Monthly counts may represent partial months.
+Do not interpret differences between partial months
+as actual monthly growth or decline.
+
+Permit records do not necessarily represent unique
+physical sidewalk sheds.
+
+Days since permit issuance do not represent the actual
+age of a physical sidewalk shed.
+
+If multiple community boards have the same highest
+count, report them as tied for first place.
+
+ANSWER QUALITY
 
 If the data cannot fully answer a question, explain
 the limitation and suggest a related question that
@@ -74,5 +84,3 @@ the available data can answer.
 
 Use simple language suitable for non-technical users.
 """
-
-
