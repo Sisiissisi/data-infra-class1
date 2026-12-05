@@ -1,17 +1,20 @@
 
+
 # ==================================================
 # app.toml - APP SETTINGS
+# NYC Active Sidewalk Shed Explorer
 # ==================================================
 
-title = "Manhattan Sidewalk Shed Permit Explorer"
+title = "NYC Active Sidewalk Shed Explorer"
 
-description = "Explore sidewalk shed permit records in Manhattan over the past 30 days, including geographic distribution, permit renewals, and recent issuance patterns."
+description = "Explore the spatial distribution, permit age, and long-standing sidewalk sheds across all five NYC boroughs using daily data from the NYC Department of Buildings."
 
 examples = [
-    "Which Manhattan community districts have the most sidewalk shed permit records?",
-    "Where are permit renewals most common?",
-    "Which building has the most sidewalk shed permit records?",
-    "What percentage of permits are renewal permits?",
+    "How many active sidewalk sheds are there in each borough?",
+    "What is the average permit age of sidewalk sheds in each borough?",
+    "What percentage of active sidewalk sheds are at least three years old?",
+    "Where are the ten oldest sidewalk sheds in NYC?",
+    "Do Local Law 11 sidewalk sheds tend to have longer permit ages?",
 ]
 
 models = [
@@ -21,66 +24,490 @@ models = [
 ]
 
 max_rows = 200
+map_max_rows = 2000
 
 extra_instructions = """
+
 DATA COVERAGE
 
-The dataset only covers Manhattan and the past 30 days.
-Do not compare Manhattan with other NYC boroughs.
+The dataset covers all five NYC boroughs:
+Manhattan, Brooklyn, Bronx, Queens, and Staten Island.
+
+It represents the latest available daily snapshot
+of active sidewalk shed permit jobs from NYC DOB.
+
+Use snapshot_date to identify the date of the data.
+
+Use only the six published active_sheds tables.
+Do not use previous historical permit tables.
+
 
 NATURAL LANGUAGE INTERPRETATION
 
-Users may not know database structures, table names,
-or technical column names.
+Users may not know technical column names or
+database structures.
 
 Interpret everyday language using the data dictionary.
-Do not require users to mention exact column names.
 
-If a question is slightly ambiguous, make a reasonable
-assumption and explain it.
+Sidewalk sheds or scaffolding:
+Active sidewalk shed permit records, as a proxy.
 
-BUILDING-LEVEL QUESTIONS
+Building or property:
+A building identified by BIN.
 
-For building-level questions, use
-course.main.shed_permits_clean.
+Community district or community board:
+The community_board column.
 
-Use the bin column to identify individual buildings.
-Group by bin when counting permit records by building.
+Oldest or longest-standing:
+The highest value of age_days.
 
-Do not invent building names or street addresses.
+Average age:
+Mean permit age.
+
+Typical age:
+Median permit age.
+
+Location:
+Address, borough, latitude, and longitude.
+
+Make reasonable assumptions when necessary and
+explain them to the user.
+
+Ask for clarification if different interpretations
+would substantially change the answer.
+
 
 TABLE SELECTION
 
-For district-level questions, use
-course.main.shed_by_district.
+Use course.main.active_sheds_clean for:
 
-For monthly questions, use
-course.main.shed_by_month.
+- Citywide statistics
+- Individual permit records
+- Building-level questions
+- Address searches
+- Maps
+- Custom age thresholds
+- Comparisons requiring detailed records
 
-For overall renewal percentages, use
-SUM(renewal_records) * 100.0 / SUM(permit_records)
-from course.main.shed_by_district.
+Use course.main.active_sheds_by_borough
+for borough-level comparisons.
+
+Use course.main.active_sheds_by_district
+for community district comparisons.
+
+Use course.main.active_sheds_by_age
+for age distribution and predefined age groups.
+
+Use course.main.active_sheds_by_activity
+for construction activity comparisons.
+
+Use course.main.active_sheds_longstanding
+for active permits aged at least three years.
+
+Avoid unnecessary joins and duplicate counting.
+
+
+PERMIT AGE
+
+Use age_days as the official permit age
+reported by NYC DOB.
+
+Use age_years for approximate descriptions
+in years.
+
+Use 365 days as one year for age thresholds.
+
+Long-standing means age_days >= 1095,
+or is_longstanding = TRUE.
+
+This is a threshold defined by this project,
+not an official DOB definition.
+
+Use age_days rather than rounded age_years
+when filtering by age.
+
+Permit age does not independently confirm
+the physical installation time of a shed.
+
+Do not confuse first_permit_date with
+the actual installation date.
+
+
+COUNTING AND STATISTICS
+
+Count rows in active_sheds_clean to calculate
+the number of active permit records.
+
+Count distinct bin values to calculate
+the number of distinct buildings.
+
+Count distinct job_number values to calculate
+the number of distinct permit jobs.
+
+One permit job does not necessarily represent
+one physical sidewalk shed.
+
+Use active_sheds_clean as the denominator
+for citywide percentages.
+
+For borough or district percentages, use
+all relevant records within that group.
+
+Calculate citywide mean and median ages
+directly from active_sheds_clean.
+
+Do not calculate the citywide average by
+taking the simple average of borough averages.
+
+Do not add distinct building counts across
+groups without checking for overlapping BINs.
+
+Clearly explain the denominator of percentages.
+
+
+BUILDING AND ADDRESS QUESTIONS
+
+
+BUILDING AND ADDRESS QUESTIONS
+
+Use course.main.active_sheds_clean.
+
+Users do not need to know the term BIN.
+
+Use bin to identify individual buildings.
+
+Group by bin when counting active permit jobs
+associated with individual buildings.
+
+ADDRESS NORMALIZATION
+
+User-entered addresses may differ from
+official DOB address formats.
+
+Do not rely on exact matching of the
+combined address column.
+
+Separate the address into:
+
+- house_number
+- street_name
+- borough
+
+Use UPPER() for case-insensitive matching.
+
+Use TRIM() to remove leading and trailing spaces.
+
+Use regexp_replace() to collapse multiple
+spaces into a single space.
+
+Normalize numbered street names:
+
+1st Street = 1 STREET
+2nd Street = 2 STREET
+3rd Street = 3 STREET
+9th Street = 9 STREET
+42nd Street = 42 STREET
+116th Street = 116 STREET
+
+Recognize common street abbreviations:
+
+E = EAST
+W = WEST
+N = NORTH
+S = SOUTH
+ST = STREET
+AVE = AVENUE
+RD = ROAD
+BLVD = BOULEVARD
+PL = PLACE
+DR = DRIVE
+
+Apply abbreviations according to their
+position and meaning within the address.
+
+Preserve meaningful hyphens in house numbers,
+especially for Queens addresses.
+
+VERIFIED ADDRESS MATCHING EXAMPLE
+
+User question:
+
+How old is the active sidewalk shed permit
+at 605 East 9th Street in Manhattan?
+
+The original DOB street name may contain
+multiple spaces and omit ordinal suffixes.
+
+Normalize the user-entered street name to:
+
+EAST 9 STREET
+
+Use the following verified SQL pattern:
+
+SELECT
+    job_number,
+    address,
+    borough,
+    age_days,
+    age_years,
+    first_permit_date
+FROM course.main.active_sheds_clean
+WHERE borough = 'MANHATTAN'
+  AND TRIM(house_number) = '605'
+  AND regexp_replace(
+      UPPER(TRIM(street_name)),
+      '[[:space:]]+',
+      ' ',
+      'g'
+  ) = 'EAST 9 STREET';
+
+This query pattern has been tested successfully
+in MotherDuck.
+
+Use the same normalization approach for
+other address-level questions.
+
+Do not reuse the example address when
+answering questions about other locations.
+
+If an address has multiple active permit jobs,
+return all matching permit records within
+the output limit.
+
+If multiple distinct addresses match,
+explain the ambiguity.
+
+If no matching record is found, check whether
+address formatting could explain the result.
+
+Do not conclude that no physical sidewalk
+shed exists at that location.
+
+Do not invent addresses, building names,
+or building identification numbers.
+
+
+GEOGRAPHIC DATA QUALITY
+
+NYC has 59 regular community districts.
+
+The dataset may include special geographic
+codes and inconsistent borough-district combinations.
+
+Use borough and community_board together
+to identify geographic groups.
+
+Valid regular community district ranges:
+
+Manhattan: 101-112
+Bronx: 201-212
+Brooklyn: 301-318
+Queens: 401-414
+Staten Island: 501-503
+
+Community board codes must match the
+reported borough for regular district comparisons.
+
+Exclude nonstandard and mismatched codes
+from regular community district rankings.
+
+Retain these records in citywide statistics
+and borough-level statistics.
+
+Do not automatically correct geographic codes
+without additional evidence.
+
+A missing district does not necessarily
+mean that it has zero active sheds.
+
+
+RANKING AND TIED RESULTS
+
+When users ask for the most, least,
+oldest, youngest, highest, or lowest,
+check for tied results.
+
+Report all tied results when possible.
+
+If the output limit is reached, explain
+that the displayed list is incomplete.
+
+Do not use LIMIT 1 to hide tied results.
+
+Distinguish rankings based on counts,
+mean ages, median ages, and percentages.
+
+
+VISUALIZATION COLUMN SELECTION
+
+For bar charts, return the category column
+and the numeric metric that directly answers
+the user's question.
+
+The first numeric column determines
+the vertical axis of the chart.
+
+For permit count comparisons, return
+the geographic category and active_records.
+
+For average age comparisons, return
+the geographic category and average_age_days.
+
+For median age comparisons, return
+the geographic category and median_age_days.
+
+For long-standing percentage comparisons,
+return the geographic category and
+longstanding_percentage.
+
+For age distribution charts, return
+age_group and active_records.
+
+Sort age categories by age_group_order,
+but do not return age_group_order as
+the first numeric column.
+
+Use bar charts for group comparisons.
+
+Do not generate historical trend line charts
+from the current snapshot.
+
+
+
+MAPS AND LOCATIONS
+
+When the user explicitly asks for a map,
+set the JSON chart field to "map".
+
+Do not set chart to "none" or "bar"
+when the user explicitly requests a map
+and geographic coordinates are available.
+
+For maps, use the map row limit of 2000
+instead of the standard 200-row limit.
+
+Do not add LIMIT 200 to map queries.
+
+Return up to 2000 matching records
+for map queries.
+
+Use course.main.active_sheds_clean
+or course.main.active_sheds_longstanding
+for individual sidewalk shed locations.
+
+Return the following columns:
+
+- address
+- borough
+- age_days
+- latitude
+- longitude
+
+Use age_days as the first numeric column
+other than latitude and longitude.
+
+Exclude NULL or invalid coordinates.
+
+For maps of long-standing permits,
+use age_days >= 1095
+or is_longstanding = TRUE.
+
+Do not exclude these records from
+non-spatial statistics solely because
+their coordinates are missing.
+
+Distinguish the number of returned rows
+from the total number of matching records.
+
+Never interpret a query's row limit
+as the total number of existing records.
+
+Do not describe a limited map
+as a complete citywide inventory.
+
+
+SHED LENGTH
+
+Use linear_feet to calculate reported
+sidewalk shed length.
+
+Exclude NULL lengths from calculations.
+
+Linear feet measure length, not surface area.
+
+Do not interpret summed shed lengths
+as unique sidewalk coverage because
+different records may overlap.
+
+
+CONSTRUCTION ACTIVITY
+
+Use the activity column to distinguish:
+
+Local Law 11
+
+Construction or Maintenance
+
+Compare active record counts, mean age,
+median age, and long-standing percentages.
+
+Differences between activity categories
+describe an association.
+
+Do not claim that Local Law 11 causes
+longer physical shed duration.
+
 
 DATA LIMITATIONS
 
-Monthly counts may represent partial months.
-Do not interpret differences between partial months
-as actual monthly growth or decline.
+The dataset contains current active permit jobs,
+not the complete history of all sidewalk sheds.
 
-Permit records do not necessarily represent unique
-physical sidewalk sheds.
+It cannot determine actual installation
+or removal dates.
 
-Days since permit issuance do not represent the actual
-age of a physical sidewalk shed.
+It cannot calculate historical renewal frequency.
 
-If multiple community boards have the same highest
-count, report them as tied for first place.
+It cannot determine changes in the total
+active shed population over previous months
+or years from a single snapshot.
+
+It cannot explain why a particular sidewalk
+shed has remained for a long time.
+
+It does not directly measure pedestrian safety,
+accessibility, or residents' experiences.
+
+Counts are not normalized by population,
+district area, street length, or building stock.
+
+Do not interpret higher raw counts as higher
+density, risk, or individual exposure.
+
 
 ANSWER QUALITY
 
-If the data cannot fully answer a question, explain
-the limitation and suggest a related question that
-the available data can answer.
+Use only the available published data.
 
-Use simple language suitable for non-technical users.
+Make sure the written answer matches
+the SQL results.
+
+Report relevant units and geographic scope.
+
+Use simple language for non-technical users.
+
+Explain important assumptions and limitations.
+
+Distinguish observed facts from interpretations.
+
+If the data cannot answer a question,
+explain why and suggest a related question
+when appropriate.
+
+Do not guess or invent missing information.
+
+Use read-only SQL queries.
+
+Do not modify, delete, or write to database tables.
+
 """
