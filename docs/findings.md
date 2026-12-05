@@ -67,6 +67,46 @@ ORDER BY issued_month DESC;
 
 ```
 
+
+## Finding 4: Permit Persistence and Repeated Renewals
+
+**What I found:** Among 4,832 permit-building pairs,
+1,657 have at least two renewal records, accounting
+for 34.29% of all pairs. In addition, 2,338 pairs
+(48.39%) have no observed initial permit record
+within the available data window.
+
+These findings show that repeated renewals are common.
+However, the available data cannot determine the actual
+physical duration of sidewalk sheds.
+
+**From table:** `course.main.shed_permit_history`
+
+**The query or row that shows it:**
+
+```sql
+SELECT
+    COUNT(*) AS permit_building_pairs,
+    COUNT(*) FILTER (
+        WHERE renewal_records >= 2
+    ) AS repeatedly_renewed_pairs,
+    ROUND(
+        100.0 * COUNT(*) FILTER (
+            WHERE renewal_records >= 2
+        ) / NULLIF(COUNT(*), 0), 2
+    ) AS repeated_renewal_percentage,
+    COUNT(*) FILTER (
+        WHERE initial_records = 0
+    ) AS pairs_without_observed_initial
+FROM course.main.shed_permit_history;
+```
+
+**A question a user could ask the app to discover this:**
+
+What percentage of permit-building pairs have at least
+two renewal records?
+
+
 **A question a user could ask the app to discover this:**
 How many sidewalk shed permit records were issued each month in the available data?
 

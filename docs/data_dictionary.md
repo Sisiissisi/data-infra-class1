@@ -114,20 +114,21 @@ sidewalk shed was installed.
 
 ### Table 2: `course.main.shed_by_district`
 
-**What it is:** A geographic summary of sidewalk shed permit records by Manhattan community district.
+**What it is:** A geographic summary of sidewalk shed permit records by community board code.
 
-**One row is:** One Manhattan community district represented in the permit dataset.
+**One row is:** One non-null community_board code represented in the Manhattan permit dataset.
 
 **Built from:** `shed_permits_clean`
 
+
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| community_board | VARCHAR | Geographic identifier for a community district or community board area | Board code | 108 |
-| permit_records | BIGINT | Total number of permit records in the community district | Count | 165 |
-| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN | Count | 152 |
-| distinct_permit_numbers | BIGINT | Number of distinct work_permit identifiers | Count | Nonnegative integer |
-| renewal_records | BIGINT | Number of permit records classified as renewals based on filing_reason | Count | 138 |
-| median_days_since_issue | DOUBLE | Median number of days between permit issuance and the reference date | Days | 18 |
+| community_board | VARCHAR | Geographic identifier for a community district or joint interest area | Board code | 108 |
+| permit_records | BIGINT | Total number of permit records in the district | Count | 1204 |
+| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN | Count | 566 |
+| distinct_permit_numbers | BIGINT | Number of distinct work_permit identifiers | Count | 707 |
+| renewal_records | BIGINT | Number of permit records classified as renewals | Count | 841 |
+| median_days_since_issue | DOUBLE | Median number of days between permit issuance and the pipeline run date | Days | Not yet verified |
 
 #### Query guidance
 
@@ -166,8 +167,8 @@ sidewalk shed was installed.
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
 | issued_month | DATE | Month when the permits were issued | First day of the calendar month | 2026-11-01 |
-| permit_records | BIGINT | Number of permit records issued during the month | Count | 791 |
-| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN during the month | Count | 747 |
+| permit_records | BIGINT | Number of permit records issued during the month | Count | 970 |
+| distinct_buildings | BIGINT | Number of distinct buildings identified by BIN during the month | Count | 914 |
 
 #### Query guidance
 
@@ -228,8 +229,8 @@ with one building BIN.
 | distinct_sequences | BIGINT | Number of distinct sequence numbers | Count | 2 |
 | renewal_records | BIGINT | Number of observed renewal records | Count | 2 |
 | initial_records | BIGINT | Number of observed initial permit records | Count | 0 |
-| first_observed_issue_date | DATE | Earliest issuance date observed in the dataset | Date | 2025-12-03 |
-| latest_issue_date | DATE | Latest issuance date observed in the dataset | Date | 2026-12-01 |
+| first_observed_issue_date | TIMESTAMP | Earliest issuance date observed in the dataset | Date and time | 2025-12-05 00:00:00 |
+| latest_issue_date | TIMESTAMP | Latest issuance date observed in the dataset | Date and time | 2026-12-01 00:00:00 |
 | observed_history_days | BIGINT | Days between the earliest and latest observed issuance dates | Days | 363 |
 
 #### Query guidance
@@ -245,7 +246,21 @@ with one building BIN.
   physical lifespan of a sidewalk shed.
 - A history span of zero days does not mean that a
   sidewalk shed only existed for one day.
+
 - Report tied results when ranking permit histories.
+
+- A permit with two or more renewal records is classified as a repeatedly renewed permit.
+
+- Each row represents a work_permit and BIN combination, not a physical sidewalk shed.
+
+- Records without valid permit or building identifiers are excluded from this table.
+
+- The observed history is limited to the available 365-day data window.
+
+- The time between permit records does not prove continuous permit validity or continuous physical installation.
+
+- Use the clean table when a question requires individual issuance dates, community district information, or filing reasons.
+
 
 
 
@@ -275,10 +290,10 @@ with one building BIN.
 
 10. Permit status does not independently confirm whether a physical sidewalk shed is currently installed.
 
-Some permit records have missing community district
-information. These records are included in Manhattan-wide
-statistics but cannot be assigned to a specific community
-district.
+11. Some permit records have missing community district information. These records are included in Manhattan-wide statistics but cannot be assigned to a specific community district.
+
+12. The earliest observed permit issuance date is not necessarily the original issuance date. Permit histories may have started before the available data window.
+
 
 
 ## Part 4 · Example questions it can answer
@@ -302,6 +317,17 @@ district.
 9. Which buildings have repeated sidewalk shed permit renewals? (`shed_permits_clean`)
 
 10. Which community districts have the highest percentage of renewal records? (`shed_by_district`)
+
+11. Which sidewalk shed permits have the longest observed permit history? (`shed_permit_history`)
+
+12. Which permits have been renewed more than once? (`shed_permit_history`)
+
+13. How many permits have at least two renewal records? (`shed_permit_history`)
+
+14. Which buildings have permits with repeated renewals? (`shed_permit_history`)
+
+15. What is the average observed history span among permits with multiple issuance dates? (`shed_permit_history`)
+
 
 
 
