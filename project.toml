@@ -1,212 +1,451 @@
-# Manhattan sidewalk shed permits — Lab 3 / Lab 4 project settings.
-# Based on DOB NOW: Build – Approved Permits (NYC Open Data, rbx6-tga4).
-# Caution: one record is a permit record, not a physical shed.
-# An exact duplicate row is removed in the clean table; different issue dates are kept.
+
+# NYC Active Sidewalk Shed Permits
+# Source: NYC Department of Buildings
+# Coverage: All five NYC boroughs
+# One record represents an active permit job,
+# not necessarily one individual physical shed.
 
 [project]
-name = "manhattan_sidewalk_sheds"
+name = "nyc_active_sidewalk_sheds"
 
 [source]
-type = "socrata"
-url = "https://data.cityofnewyork.us/resource/rbx6-tga4.json"
-columns = [
-  "work_permit", "sequence_number", "filing_reason", "work_type",
-  "borough", "bin", "community_board", "issued_date",
-  "expired_date", "permit_status"
-]
-filter = "upper(borough) = 'MANHATTAN' AND work_type = 'Sidewalk Shed'"
-keep_as_text = ["work_permit", "bin", "community_board"]
-# For the course pipeline test, use a rolling one-year sample.
-# This excludes undated permits and does NOT measure long-standing sheds.
-# Collect permit records from a rolling 365-day window.
-# Permit issuance dates do not measure physical shed duration.
+type = "active_sheds_csv"
+url = "https://nycdob.github.io/ActiveShedPermits/data/Active_Sheds2.csv"
 
-date_column = "issued_date"
-days_back = 365
-max_rows = 50000
 
-# 1. Completeness: required identifying fields are present.
+# ==================================================
+# VALIDATION CHECKS
+# ==================================================
+
+# 1. Completeness
 [[checks]]
 name = "required fields present"
-why = "missing permit identifiers make records impossible to trace"
+why = "Missing identifiers or ages make records difficult to trace and analyze."
 sql = """
-SELECT count(*) FROM raw
-WHERE work_permit IS NULL OR trim(work_permit) = ''
-   OR sequence_number IS NULL
-   OR borough IS NULL OR work_type IS NULL
+SELECT COUNT(*)
+FROM raw
+WHERE job_number IS NULL
+   OR TRIM(job_number) = ''
+   OR bin IS NULL
+   OR TRIM(bin) = ''
+   OR age_days IS NULL
+   OR borough IS NULL
 """
 
-# 2. Keys: identical rows are allowed in raw because we remove exact copies
-#    during transformation. DIFFERENT records must not share the same
-#    work_permit + sequence_number + issued_date key.
+
+# 2. Uniqueness
 [[checks]]
-name = "record keys unique after exact-row deduplication"
-why = "different records with the same key could double count permit activity"
+name = "unique job numbers"
+why = "Duplicate job numbers could inflate active permit counts."
 sql = """
-SELECT count(*) FROM (
-  SELECT work_permit, sequence_number, issued_date, count(*) AS n
-  FROM (SELECT DISTINCT * FROM raw)
-  GROUP BY work_permit, sequence_number, issued_date
-  HAVING n > 1 OR work_permit IS NULL
-     OR sequence_number IS NULL OR issued_date IS NULL
+SELECT COUNT(*)
+FROM (
+    SELECT job_number
+    FROM raw
+    GROUP BY job_number
+    HAVING COUNT(*) > 1
 )
 """
 
-# 3. Validity: date order and sequence numbers are plausible.
+
+# 3. Validity
 [[checks]]
-name = "permit dates and sequence numbers valid"
-why = "invalid dates or sequences would distort age and renewal analysis"
+name = "valid ages and dates"
+why = "Invalid ages and dates would distort permit age analysis."
 sql = """
-SELECT count(*) FROM raw
-WHERE try_cast(sequence_number AS BIGINT) IS NULL
-   OR try_cast(sequence_number AS BIGINT) < 1
-   OR (issued_date IS NOT NULL AND try_cast(issued_date AS TIMESTAMP) IS NULL)
-   OR (expired_date IS NOT NULL AND try_cast(expired_date AS TIMESTAMP) IS NULL)
-   OR try_cast(expired_date AS TIMESTAMP) < try_cast(issued_date AS TIMESTAMP)
+SELECT COUNT(*)
+FROM raw
+WHERE age_days IS NULL
+   OR age_days < 0
+   OR first_permit_date IS NULL
+   OR snapshot_date IS NULL
+   OR first_permit_date > snapshot_date
+   OR permit_expiration_date IS NULL
+   OR permit_expiration_date < first_permit_date
 """
 
-# 4. Allowed values: the study covers one borough and one work type.
-[[checks]]
-name = "Manhattan sidewalk shed records only"
-why = "other boroughs and work types would bias district comparisons"
-sql = """
-SELECT count(*) FROM raw
-WHERE coalesce(upper(trim(borough)), '') <> 'MANHATTAN'
-   OR coalesce(trim(work_type), '') <> 'Sidewalk Shed'
-"""
 
-# 5. Freshness: the extracted batch includes a recent issued permit.
+# 4. Geographic coverage
 [[checks]]
-name = "an issued permit within the past 30 days"
-why = "outdated extracts would miss recent permits and changes"
+name = "all five NYC boroughs represented"
+why = "Incomplete geographic coverage would bias citywide comparisons."
 sql = """
 SELECT CASE
-  WHEN max(try_cast(issued_date AS TIMESTAMP)) >= CURRENT_DATE - INTERVAL '30 days'
-  THEN 0 ELSE 1 END
+    WHEN COUNT(DISTINCT UPPER(TRIM(borough))) = 5
+     AND COUNT(*) FILTER (
+         WHERE borough IS NULL
+            OR UPPER(TRIM(borough)) NOT IN (
+                'MANHATTAN',
+                'BROOKLYN',
+                'BRONX',
+                'QUEENS',
+                'STATEN ISLAND'
+            )
+     ) = 0
+    THEN 0
+    ELSE 1
+END
 FROM raw
 """
 
-# (a) Clean records: remove only rows that are identical in every field.
-[[tables]]
-name = "shed_permits_clean"
+
+# 5. Spatial validity
+[[checks]]
+name = "map coordinate quality"
+why = "Invalid coordinates should not exceed 1 percent of all records."
 sql = """
-SELECT DISTINCT
-  trim(work_permit) AS work_permit,
-  try_cast(sequence_number AS BIGINT) AS sequence_number,
-  filing_reason, work_type, borough,
-  bin, community_board,
-  try_cast(issued_date AS TIMESTAMP) AS issued_date,
-  try_cast(expired_date AS TIMESTAMP) AS expired_date,
-  permit_status
+SELECT CASE
+    WHEN COUNT(*) FILTER (
+        WHERE latitude IS NULL
+           OR longitude IS NULL
+           OR latitude NOT BETWEEN 40.45 AND 40.95
+           OR longitude NOT BETWEEN -74.30 AND -73.65
+    ) > COUNT(*) * 0.01
+    THEN 1
+    ELSE 0
+END
 FROM raw
 """
 
-# (b) Time trend: permit records by month of issuance.
-[[tables]]
-name = "shed_by_month"
+
+# 6. Freshness
+[[checks]]
+name = "recent and consistent snapshot"
+why = "The daily snapshot should be nonempty, consistent and no more than three days old."
 sql = """
-SELECT
-  date_trunc('month', issued_date)::DATE AS issued_month,
-  count(*) AS permit_records,
-  count(DISTINCT bin) AS distinct_buildings
-FROM shed_permits_clean
-WHERE issued_date IS NOT NULL
-GROUP BY issued_month
-ORDER BY issued_month
+SELECT CASE
+    WHEN COUNT(*) > 0
+     AND COUNT(DISTINCT snapshot_date::DATE) = 1
+     AND COUNT(snapshot_date) = COUNT(*)
+     AND MAX(snapshot_date::DATE)
+         BETWEEN CURRENT_DATE - INTERVAL '3 days'
+         AND CURRENT_DATE
+    THEN 0
+    ELSE 1
+END
+FROM raw
 """
 
-# (c) District summary: issue age is NOT the age of the physical shed.
+
+# 7. Length validity
+[[checks]]
+name = "shed length quality"
+why = "Missing or nonpositive lengths should not exceed 1 percent of records."
+sql = """
+SELECT CASE
+    WHEN COUNT(*) FILTER (
+        WHERE linear_feet IS NULL
+           OR linear_feet <= 0
+    ) > COUNT(*) * 0.01
+    THEN 1
+    ELSE 0
+END
+FROM raw
+"""
+
+
+# ==================================================
+# PUBLISHED TABLES
+# ==================================================
+
+# Table 1: Clean active shed records
+
 [[tables]]
-name = "shed_by_district"
+name = "active_sheds_clean"
 sql = """
 SELECT
-  community_board,
-  count(*) AS permit_records,
-  count(DISTINCT bin) AS distinct_buildings,
-  count(DISTINCT work_permit) AS distinct_permit_numbers,
-  count(*) FILTER (WHERE lower(coalesce(filing_reason, '')) LIKE '%renewal%') AS renewal_records,
-  round(median(date_diff('day', issued_date::DATE, CURRENT_DATE)), 1) AS median_days_since_issue
-FROM shed_permits_clean
+    job_number,
+    UPPER(TRIM(borough)) AS borough,
+    bin,
+    community_board,
+
+    first_permit_date::DATE AS first_permit_date,
+    snapshot_date::DATE AS snapshot_date,
+    permit_expiration_date::DATE AS permit_expiration_date,
+
+    age_days,
+    ROUND(age_days / 365.0, 2) AS age_years,
+
+    CASE
+        WHEN linear_feet > 0
+        THEN linear_feet
+        ELSE NULL
+    END AS linear_feet,
+
+    CASE
+        WHEN latitude BETWEEN 40.45 AND 40.95
+         AND longitude BETWEEN -74.30 AND -73.65
+        THEN latitude
+        ELSE NULL
+    END AS latitude,
+
+    CASE
+        WHEN latitude BETWEEN 40.45 AND 40.95
+         AND longitude BETWEEN -74.30 AND -73.65
+        THEN longitude
+        ELSE NULL
+    END AS longitude,
+
+    house_number,
+    street_name,
+
+    CONCAT_WS(
+        ' ',
+        house_number,
+        street_name
+    ) AS address,
+
+    source_system,
+    activity,
+    commercial,
+    job_status,
+
+    CASE
+        WHEN age_days < 365
+            THEN 'Less than 1 year'
+        WHEN age_days < 730
+            THEN '1-2 years'
+        WHEN age_days < 1095
+            THEN '2-3 years'
+        WHEN age_days < 1825
+            THEN '3-5 years'
+        ELSE '5 years or more'
+    END AS age_group,
+
+    CASE
+        WHEN age_days >= 1095 THEN TRUE
+        ELSE FALSE
+    END AS is_longstanding
+
+FROM raw
+"""
+
+
+# Table 2: Borough summary
+
+[[tables]]
+name = "active_sheds_by_borough"
+sql = """
+SELECT
+    borough,
+
+    COUNT(*) AS active_records,
+
+    COUNT(DISTINCT bin) AS distinct_buildings,
+
+    ROUND(AVG(age_days), 1) AS average_age_days,
+
+    ROUND(MEDIAN(age_days), 1) AS median_age_days,
+
+    MAX(age_days) AS maximum_age_days,
+
+    COUNT(*) FILTER (
+        WHERE is_longstanding
+    ) AS longstanding_records,
+
+    ROUND(
+        100.0 * COUNT(*) FILTER (
+            WHERE is_longstanding
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS longstanding_percentage,
+
+    SUM(linear_feet) AS total_linear_feet
+
+FROM active_sheds_clean
+
+GROUP BY borough
+ORDER BY active_records DESC
+"""
+
+
+# Table 3: Community district summary
+
+[[tables]]
+name = "active_sheds_by_district"
+sql = """
+SELECT
+    borough,
+    community_board,
+
+    COUNT(*) AS active_records,
+
+    COUNT(DISTINCT bin) AS distinct_buildings,
+
+    ROUND(AVG(age_days), 1) AS average_age_days,
+
+    ROUND(MEDIAN(age_days), 1) AS median_age_days,
+
+    MAX(age_days) AS maximum_age_days,
+
+    COUNT(*) FILTER (
+        WHERE is_longstanding
+    ) AS longstanding_records,
+
+    ROUND(
+        100.0 * COUNT(*) FILTER (
+            WHERE is_longstanding
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS longstanding_percentage,
+
+    SUM(linear_feet) AS total_linear_feet
+
+FROM active_sheds_clean
+
 WHERE community_board IS NOT NULL
-GROUP BY community_board
-ORDER BY permit_records DESC
+  AND TRIM(community_board) <> ''
+
+GROUP BY borough, community_board
+ORDER BY active_records DESC
 """
 
-# (d) Ranking: districts with the most permit records (not shed counts).
+
+# Table 4: Age distribution
+
 [[tables]]
-name = "shed_top_districts"
+name = "active_sheds_by_age"
 sql = """
-SELECT community_board, permit_records, distinct_buildings,
-       renewal_records, median_days_since_issue
-FROM shed_by_district
-ORDER BY permit_records DESC
+SELECT
+    age_group,
+
+    CASE age_group
+        WHEN 'Less than 1 year' THEN 1
+        WHEN '1-2 years' THEN 2
+        WHEN '2-3 years' THEN 3
+        WHEN '3-5 years' THEN 4
+        WHEN '5 years or more' THEN 5
+    END AS age_group_order,
+
+    COUNT(*) AS active_records,
+
+    ROUND(
+        100.0 * COUNT(*) /
+        NULLIF(
+            (SELECT COUNT(*) FROM active_sheds_clean),
+            0
+        ),
+        2
+    ) AS percentage_of_total,
+
+    ROUND(AVG(age_days), 1) AS average_age_days,
+
+    SUM(linear_feet) AS total_linear_feet
+
+FROM active_sheds_clean
+
+GROUP BY age_group
+ORDER BY age_group_order
+"""
+
+
+# Table 5: Construction activity summary
+
+[[tables]]
+name = "active_sheds_by_activity"
+sql = """
+SELECT
+    COALESCE(activity, 'Unknown') AS activity,
+
+    COUNT(*) AS active_records,
+
+    ROUND(AVG(age_days), 1) AS average_age_days,
+
+    ROUND(MEDIAN(age_days), 1) AS median_age_days,
+
+    MAX(age_days) AS maximum_age_days,
+
+    COUNT(*) FILTER (
+        WHERE is_longstanding
+    ) AS longstanding_records,
+
+    ROUND(
+        100.0 * COUNT(*) FILTER (
+            WHERE is_longstanding
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS longstanding_percentage
+
+FROM active_sheds_clean
+
+GROUP BY COALESCE(activity, 'Unknown')
+ORDER BY active_records DESC
+"""
+
+
+# Table 6: Long-standing active permits
+
+[[tables]]
+name = "active_sheds_longstanding"
+sql = """
+SELECT *
+FROM active_sheds_clean
+WHERE is_longstanding = TRUE
+ORDER BY age_days DESC
+"""
+
+
+# ==================================================
+# REPORT QUESTIONS
+# ==================================================
+
+[[report]]
+question = "Which NYC borough has the most active sidewalk shed records?"
+sql = """
+SELECT
+    borough,
+    active_records,
+    distinct_buildings,
+    average_age_days,
+    median_age_days
+FROM active_sheds_by_borough
+ORDER BY active_records DESC
+"""
+
+
+[[report]]
+question = "What percentage of active sidewalk shed records are at least three years old?"
+sql = """
+SELECT
+    COUNT(*) AS total_active_records,
+
+    COUNT(*) FILTER (
+        WHERE is_longstanding
+    ) AS longstanding_records,
+
+    ROUND(
+        100.0 * COUNT(*) FILTER (
+            WHERE is_longstanding
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS longstanding_percentage
+
+FROM active_sheds_clean
+"""
+
+
+[[report]]
+question = "Where are the oldest active sidewalk shed permits located?"
+sql = """
+SELECT
+    job_number,
+    borough,
+    address,
+    age_days,
+    age_years,
+    first_permit_date,
+    latitude,
+    longitude
+FROM active_sheds_longstanding
+ORDER BY age_days DESC
 LIMIT 10
 """
 
-# Optional questions answered in the pipeline log.
-[[report]]
-question = "Which Manhattan community boards have the most sidewalk shed permit records?"
-sql = """
-SELECT community_board, permit_records, distinct_buildings
-FROM shed_top_districts
-ORDER BY permit_records DESC LIMIT 5
-"""
-
-# (e) Observed permit history and repeated renewals.
-# The observed history span is not the physical shed lifespan.
-
-[[tables]]
-name = "shed_permit_history"
-sql = """
-SELECT
-    work_permit,
-    bin,
-    COUNT(*) AS permit_records,
-    COUNT(DISTINCT sequence_number) AS distinct_sequences,
-
-    COUNT(*) FILTER (
-        WHERE LOWER(COALESCE(filing_reason, ''))
-        LIKE '%renewal%'
-    ) AS renewal_records,
-
-    COUNT(*) FILTER (
-        WHERE LOWER(TRIM(filing_reason)) = 'initial permit'
-    ) AS initial_records,
-
-    MIN(issued_date)::DATE AS first_observed_issue_date,
-
-    MAX(issued_date)::DATE AS latest_issue_date,
-
-    DATE_DIFF(
-        'day',
-        MIN(issued_date),
-        MAX(issued_date)
-    ) AS observed_history_days
-
-FROM shed_permits_clean
-
-WHERE work_permit IS NOT NULL
-  AND bin IS NOT NULL
-  AND TRIM(bin) <> ''
-
-GROUP BY work_permit, bin
-
-ORDER BY observed_history_days DESC
-"""
-
 
 [[report]]
-question = "How many permit records are renewals in each community board?"
+question = "How does permit age vary by construction activity?"
 sql = """
-SELECT community_board, renewal_records, permit_records
-FROM shed_by_district
-ORDER BY renewal_records DESC LIMIT 5
-"""
-
-[[report]]
-question = "How many permit records were issued each month recently?"
-sql = """
-SELECT issued_month, permit_records
-FROM shed_by_month
-ORDER BY issued_month DESC LIMIT 6
+SELECT *
+FROM active_sheds_by_activity
+ORDER BY median_age_days DESC
 """

@@ -22,6 +22,7 @@ import sys
 import time
 import tomllib
 from datetime import datetime, timezone, timedelta
+from active_sheds_source import extract_active_sheds_csv
 
 import duckdb
 import pandas as pd
@@ -165,6 +166,7 @@ def extract_json(src):
 
 
 EXTRACTORS = {"socrata": extract_socrata, "worldbank": extract_worldbank, "json": extract_json}
+EXTRACTORS["active_sheds_csv"] = extract_active_sheds_csv
 
 
 # ----------------------------------------------------------------------------
