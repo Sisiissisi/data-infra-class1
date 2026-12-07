@@ -97,14 +97,14 @@ returned rows.
 The processed public dataset is stored in
 MotherDuck.
 
-User questions, the data dictionary, database
-schema information, and project instructions
-are sent to Google's Gemini API.
+When users ask questions, their questions, the data dictionary, database schema, and project instructions are sent to Google's Gemini API to generate SQL. The query results are also partially sent to Gemini to generate written explanations.
 
-Generated SQL, returned row counts, and up to
-50 returned rows are also sent to Gemini for
-answer generation.
+This is acceptable for my project because the original dataset is publicly available. However, users should avoid entering personal or sensitive information.
 
-This is acceptable because the project uses
-public data. Users should not enter sensitive
-or personal information.
+## AI Assistance Statement
+
+I used ChatGPT as an assistant throughout the development of this project, mainly for code generation, debugging, and technical guidance.
+
+I tested the code by running it, verified the query results in MotherDuck, and evaluated the application's performance through repeated testing.
+
+AI-generated suggestions and code were reviewed, modified, and tested before being included in the final project.
