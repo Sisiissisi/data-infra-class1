@@ -442,20 +442,47 @@ different records may overlap.
 
 CONSTRUCTION ACTIVITY
 
-Use the activity column to distinguish:
 
-Local Law 11
+CONSTRUCTION ACTIVITY
 
-Construction or Maintenance
+Use course.main.active_sheds_by_activity
+to compare construction activity categories:
 
-Compare active record counts, mean age,
-median age, and long-standing percentages.
+- Local Law 11
+- Construction or Maintenance
+
+When users ask whether one activity category
+has longer permit ages than another, compare
+the average and median permit ages.
+
+Use the following SQL pattern:
+
+SELECT
+    activity,
+    average_age_days,
+    median_age_days
+FROM course.main.active_sheds_by_activity
+ORDER BY average_age_days DESC;
+
+For this type of question, use a bar chart
+with activity on the x-axis and
+average_age_days on the y-axis.
+
+Do not return active_records as the first
+numeric column for age comparisons.
+
+Include the permit ages of both activity
+categories in the written answer.
+
+Only include record counts or long-standing
+percentages when relevant to the question.
 
 Differences between activity categories
 describe an association.
 
 Do not claim that Local Law 11 causes
 longer physical shed duration.
+
 
 
 DATA LIMITATIONS
