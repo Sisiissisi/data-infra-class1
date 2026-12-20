@@ -1,0 +1,34 @@
+[1mdiff --git a/app.toml b/app.toml[m
+[1mindex 5b8799b..7f4244b 100644[m
+[1m--- a/app.toml[m
+[1m+++ b/app.toml[m
+[36m@@ -537,4 +537,29 @@[m [mUse read-only SQL queries.[m
+ [m
+ Do not modify, delete, or write to database tables.[m
+ [m
+[32m+[m
+[32m+[m
+[32m+[m[32mUPDATED RECORD GRAIN AND COUNTING[m
+[32m+[m
+[32m+[m[32mUse these updated definitions if earlier counting[m
+[32m+[m[32minstructions conflict with them.[m
+[32m+[m
+[32m+[m[32mEach row represents one active sidewalk shed[m
+[32m+[m[32mjob-building record.[m
+[32m+[m
+[32m+[m[32mThe combination of job_number and bin is the record key.[m
+[32m+[m
+[32m+[m[32mUse COUNT(*) for job-building record counts.[m
+[32m+[m[32mUse COUNT(DISTINCT job_number) for distinct job counts.[m
+[32m+[m[32mUse COUNT(DISTINCT bin) for distinct building counts.[m
+[32m+[m
+[32m+[m[32mDo not interpret record counts as physical shed counts.[m
+[32m+[m
+[32m+[m[32mReported shed lengths may be repeated for the same job.[m
+[32m+[m[32mDo not interpret total_linear_feet as verified[m
+[32m+[m[32mphysical sidewalk shed coverage.[m
+[32m+[m
+[32m+[m[32mUse the latest successfully published snapshot.[m
+[32m+[m[32mCheck snapshot_date when answering freshness questions.[m
+[32m+[m
+ """[m

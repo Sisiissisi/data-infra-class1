@@ -25,10 +25,12 @@ Manhattan, Brooklyn, Bronx, Queens, and Staten Island.
 actively permitted sidewalk sheds. This is not a
 historical record of all sidewalk sheds.
 
-**Refreshed:** The source is updated daily by NYC DOB.
-The pipeline is scheduled to download, validate,
-transform, and publish the latest snapshot through
-GitHub Actions.
+**Refreshed:** The pipeline attempts to download,
+validate, transform, and publish the latest DOB
+snapshot daily through GitHub Actions.
+
+If validation fails, the last successfully published
+snapshot remains available in MotherDuck.
 
 **Removed on purpose:** No boroughs are excluded.
 Only fields relevant to this project are selected.
@@ -37,9 +39,13 @@ converted to NULL rather than removing entire records.
 
 **Storage:** MotherDuck.
 
-**Unit of analysis:** One active permit job identified
-by its job number, not necessarily one individual
-physical sidewalk shed.
+**Unit of analysis:** One active sidewalk shed
+job-building record, identified by the combination
+of job_number and bin.
+
+A single job may be associated with multiple buildings.
+One record does not necessarily represent one
+individual physical sidewalk shed.
 
 ### Important definitions
 
@@ -76,7 +82,9 @@ districts.
 **What it is:** The clean table containing active
 sidewalk shed permit records across NYC.
 
-**One row is:** One active permit job.
+**One row is:** One active sidewalk shed job-building
+record, identified by the combination of job_number
+and bin.
 
 **Built from:** The official DOB Active Sidewalk
 Shed Permits CSV.
@@ -84,9 +92,9 @@ Shed Permits CSV.
 
 | Column | Type | What it means | Units or allowed values | Example |
 |---|---|---|---|---|
-| job_number | VARCHAR | Unique identifier of an active permit job | Text identifier | Job number |
+| job_number | VARCHAR | Identifier of an active permit job; may appear in multiple records | Text identifier | Job number |
 | borough | VARCHAR | Borough where the job is located | Five NYC boroughs | MANHATTAN |
-| bin | VARCHAR | Building Identification Number | Building identifier | BIN code |
+| bin | VARCHAR | Building Identification Number; forms the record key together with job_number | Building identifier | BIN code |
 | community_board | VARCHAR | Community district or special geographic code | Geographic code | 108 |
 | first_permit_date | DATE | First permit date reported by DOB | Date | 2010-09-29 |
 | snapshot_date | DATE | Date represented by the dataset | Date | 2026-12-04 |
@@ -110,8 +118,12 @@ Shed Permits CSV.
 
 - Use this table for citywide totals, individual
   addresses, buildings, permit ages, and maps.
-- Count rows to calculate active permit records.
-- Count distinct BINs to calculate distinct buildings.
+- Use COUNT(*) to calculate active job-building records.
+- Use COUNT(DISTINCT job_number) to calculate distinct
+  active jobs.
+- Use COUNT(DISTINCT bin) to calculate distinct buildings.
+- Do not interpret record counts as distinct physical
+  sidewalk shed counts.
 - Use age_days for precise age comparisons.
 - Use age_years for approximate year-based descriptions.
 - Use is_longstanding for records aged at least
@@ -124,7 +136,31 @@ Shed Permits CSV.
 - Report all tied results when multiple records
   share the highest or lowest value.
 
----
+#### Record identifiers and counting
+
+The combination of job_number and bin is used
+as the record key.
+
+A single job number may be associated with
+multiple building identification numbers.
+
+Job-building records, distinct jobs, and distinct
+buildings are different units of analysis.
+
+Mean and median ages in the summary tables are
+calculated at the job-building record level.
+
+#### Length limitation
+
+Multiple records associated with the same job
+may contain the same reported shed length.
+
+The sum of linear_feet represents the sum of
+reported record-level lengths.
+
+This sum may overcount physical sidewalk shed
+length and should not be interpreted as verified
+physical coverage.
 
 #### Address matching
 
@@ -216,7 +252,7 @@ NYC's five boroughs.
 | maximum_age_days | Numeric | Highest permit age | Days | 5909 |
 | longstanding_records | Integer | Records aged at least 1095 days | Count | Nonnegative integer |
 | longstanding_percentage | Numeric | Share of records aged at least 1095 days | Percent, 0-100 | Percentage |
-| total_linear_feet | Numeric | Sum of valid reported shed lengths | Feet | Positive number |
+| total_linear_feet | Numeric | Sum of valid reported record-level lengths; may include repeated job lengths | Feet | Positive number |
 
 #### Query guidance
 
@@ -253,7 +289,7 @@ combination represented in the dataset.
 | maximum_age_days | Numeric | Highest permit age | Days | Numeric value |
 | longstanding_records | Integer | Records aged at least 1095 days | Count | Nonnegative integer |
 | longstanding_percentage | Numeric | Share of long-standing records | Percent, 0-100 | Percentage |
-| total_linear_feet | Numeric | Sum of valid reported shed lengths | Feet | Numeric value |
+| total_linear_feet | Numeric | Sum of valid reported record-level lengths; may include repeated job lengths | Feet | Numeric value |
 
 #### Query guidance
 
@@ -311,7 +347,7 @@ records across five age categories.
 | active_records | Integer | Number of records in the category | Count | 3317 |
 | percentage_of_total | Numeric | Share of all NYC active records | Percent, 0-100 | 52.05 |
 | average_age_days | Numeric | Mean age within the category | Days | 149.8 |
-| total_linear_feet | Numeric | Sum of valid lengths in the category | Feet | 663879 |
+| total_linear_feet | Numeric | Sum of valid reported record-level lengths; may include repeated job lengths | Feet | 663879 |
 
 #### Age categories
 
@@ -371,8 +407,8 @@ record counts by associated construction activity.
 **What it is:** A subset of active permit records
 with an official permit age of at least 1095 days.
 
-**One row is:** One active permit job classified
-as long-standing.
+**One row is:** One active sidewalk shed job-building
+record classified as long-standing.
 
 **Built from:** active_sheds_clean, filtered by
 is_longstanding = TRUE.
@@ -388,7 +424,8 @@ types, and units.
   active permits.
 - Use address and borough to describe locations.
 - Use latitude and longitude to map records.
-- Count rows for long-standing permit records.
+- Count rows for long-standing job-building records.
+- Count distinct job numbers for distinct long-standing jobs.
 - Count distinct BINs for affected buildings.
 - Use active_sheds_clean as the denominator when
   calculating the citywide long-standing percentage.
@@ -406,8 +443,10 @@ types, and units.
    actual physical installation or removal date
    of a sidewalk shed.
 
-3. One permit job does not necessarily represent
-   one individual physical sidewalk shed.
+3. A single job may be associated with multiple
+   buildings. Job-building records, distinct jobs,
+   and distinct buildings do not necessarily represent
+   the number of physical sidewalk sheds.
 
 4. The dataset cannot calculate the number of
    historical permit renewals because it does not
@@ -501,7 +540,13 @@ table or column names.
 - Answer questions using the published active_sheds
   tables only.
 - Do not use the previous historical permit tables.
-- Use the latest available snapshot.
+- Use the latest successfully published snapshot.
+- Distinguish job-building record counts, distinct
+  job counts, and distinct building counts.
+- Do not interpret reported total lengths as verified
+  physical sidewalk shed coverage.
+- Do not sum distinct job counts across geographic
+  groups to calculate citywide distinct jobs.
 - Distinguish counts, percentages, and averages.
 - Do not confuse record counts with building counts.
 - Do not confuse permit age with physical shed duration.
