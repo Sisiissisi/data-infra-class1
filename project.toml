@@ -35,16 +35,20 @@ WHERE job_number IS NULL
 
 # 2. Uniqueness
 [[checks]]
-name = "unique job numbers"
-why = "Duplicate job numbers could inflate active permit counts."
+name = "unique job-building keys"
+why = "A job number may be associated with multiple buildings. Duplicate job-building keys could inflate record counts."
 sql = """
 SELECT COUNT(*)
 FROM (
-    SELECT job_number
+    SELECT job_number, bin
     FROM raw
-    GROUP BY job_number
+    GROUP BY job_number, bin
     HAVING COUNT(*) > 1
-)
+        OR job_number IS NULL
+        OR bin IS NULL
+        OR TRIM(CAST(job_number AS VARCHAR)) = ''
+        OR TRIM(CAST(bin AS VARCHAR)) = ''
+) AS invalid_keys
 """
 
 

@@ -537,4 +537,29 @@ Use read-only SQL queries.
 
 Do not modify, delete, or write to database tables.
 
+
+
+UPDATED RECORD GRAIN AND COUNTING
+
+Use these updated definitions if earlier counting
+instructions conflict with them.
+
+Each row represents one active sidewalk shed
+job-building record.
+
+The combination of job_number and bin is the record key.
+
+Use COUNT(*) for job-building record counts.
+Use COUNT(DISTINCT job_number) for distinct job counts.
+Use COUNT(DISTINCT bin) for distinct building counts.
+
+Do not interpret record counts as physical shed counts.
+
+Reported shed lengths may be repeated for the same job.
+Do not interpret total_linear_feet as verified
+physical sidewalk shed coverage.
+
+Use the latest successfully published snapshot.
+Check snapshot_date when answering freshness questions.
+
 """
